@@ -53,6 +53,8 @@ import toniarts.openkeeper.game.controller.player.PlayerResearchControl;
 import toniarts.openkeeper.game.data.ResearchableEntity;
 import toniarts.openkeeper.game.sound.GlobalCategory;
 import toniarts.openkeeper.game.sound.GlobalType;
+import toniarts.openkeeper.game.sound.SoundEngine;
+import toniarts.openkeeper.game.sound.SoundManager;
 import toniarts.openkeeper.gui.nifty.AbstractCreatureCardControl.CreatureUIState;
 import toniarts.openkeeper.gui.nifty.*;
 import toniarts.openkeeper.gui.nifty.effect.SimpleHintEx;
@@ -100,6 +102,7 @@ public final class PlayerScreenController implements IPlayerScreenController {
     private static final Logger logger = System.getLogger(PlayerScreenController.class.getName());
 
     public static final float SCREEN_UPDATE_INTERVAL = 0.250f;
+    private static final float BATTLE_ALARM_REQUEST_INTERVAL = 0.150f;
     private static final java.awt.Color RESEARCH_COLOR = new java.awt.Color(0.569f, 0.106f, 0.31f, 0.6f);
     private static final java.awt.Color RECHARGE_COLOR = new java.awt.Color(1f, 1f, 1f, 0.7f);
 
@@ -124,6 +127,9 @@ public final class PlayerScreenController implements IPlayerScreenController {
     private String cinematicText;
     private EntityData entityData;
     private EntitySet battles;
+    private Element battleButton;
+    private int battleAlarmHandle = SoundEngine.NO_HANDLE;
+    private float battleAlarmRequestDelay;
     private int battleIndex = -1;
     private CreatureCardManager creatureCardManager;
     private EntitySet payDayClocks;
@@ -187,6 +193,7 @@ public final class PlayerScreenController implements IPlayerScreenController {
             }
             lastUpdate = 0;
         }
+        updateBattleAlarm(tpf);
     }
 
     private void updatePayDay() {
@@ -262,6 +269,8 @@ public final class PlayerScreenController implements IPlayerScreenController {
 
     @Override
     public void cleanup() {
+        stopBattleAlarm();
+        battleButton = null;
         if (spellCasts != null) {
             spellCasts.release();
             spellCasts = null;
@@ -438,6 +447,9 @@ public final class PlayerScreenController implements IPlayerScreenController {
 
     @Override
     public void onPaused(boolean paused) {
+        if (paused) {
+            stopBattleAlarm();
+        }
 
         // Set the menuButton
         Element menuButton = nifty.getScreen(SCREEN_HUD_ID).findElementById("menuButton");
@@ -766,7 +778,7 @@ public final class PlayerScreenController implements IPlayerScreenController {
      * our creatures joins a battle, we just play the sounds.
      */
     private void showBattleButton() {
-        Element battleButton = nifty.getScreen(SCREEN_HUD_ID).findElementById("battleButton");
+        battleButton = nifty.getScreen(SCREEN_HUD_ID).findElementById("battleButton");
         boolean visible = !getPlayerBattles().isEmpty();
         if (battleButton != null && battleButton.isVisible() != visible) {
             battleButton.setVisible(visible);
@@ -775,6 +787,31 @@ public final class PlayerScreenController implements IPlayerScreenController {
                 playSound(GlobalCategory.GUI_BUTTON_TAB_NEW_COMBAT, String.valueOf(GlobalType.GUI_BUTTON_SPINNING.getId()));
             }
         }
+    }
+
+    private void updateBattleAlarm(float tpf) {
+        if (battleButton == null || !battleButton.isVisibleWithParent() || screen == null
+                || screen != nifty.getCurrentScreen() || !SCREEN_HUD_ID.equals(screen.getScreenId())
+                || !screen.isRunning() || state.isPaused()) {
+            stopBattleAlarm();
+            return;
+        }
+
+        // DK II gates requests on a 150 ms clock step. Wait for the previous clip to end as well.
+        battleAlarmRequestDelay -= tpf;
+        if (battleAlarmRequestDelay <= 0 && !SoundManager.isPlaying(battleAlarmHandle)) {
+            battleAlarmRequestDelay = BATTLE_ALARM_REQUEST_INTERVAL;
+            battleAlarmHandle = SoundManager.playSound(GlobalCategory.GUI_BUTTON_TAB_NEW_COMBAT,
+                    GlobalType.GUI_BUTTON_COMBATALARM);
+        }
+    }
+
+    private void stopBattleAlarm() {
+        if (battleAlarmHandle != SoundEngine.NO_HANDLE) {
+            SoundManager.stopSound(battleAlarmHandle);
+            battleAlarmHandle = SoundEngine.NO_HANDLE;
+        }
+        battleAlarmRequestDelay = 0;
     }
 
     /**
@@ -1021,6 +1058,7 @@ public final class PlayerScreenController implements IPlayerScreenController {
 
     @Override
     public void onEndScreen() {
+        stopBattleAlarm();
     }
 
     @NiftyEventSubscriber(id = "tabs-hud")
