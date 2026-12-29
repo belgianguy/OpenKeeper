@@ -378,7 +378,7 @@ public final class KwdFile implements IKwdFile, IKwdMap {
 
             case LEVEL:
                 header.setItemCount(reader.readUnsignedShort());
-                header.setHeight(reader.readUnsignedShort());
+                header.creatureCount = reader.readUnsignedShort();
                 header.setUnknown(reader.readUnsignedInteger());
 
                 header.setDateCreated(reader.readTimestamp());
@@ -1255,11 +1255,11 @@ public final class KwdFile implements IKwdFile, IKwdMap {
             }
         }
 
-        int[] unknown = new int[header.getHeight()];
-        for (int x = 0; x < unknown.length; x++) {
-            unknown[x] = reader.readUnsignedInteger();
+        int[] creatureEntries = new int[header.creatureCount];
+        for (int i = 0; i < creatureEntries.length; i++) {
+            creatureEntries[i] = reader.readInteger();
         }
-        gameLevel.setUnknown(unknown);
+        gameLevel.setCreatureOnLevelEntries(creatureEntries);
     }
 
     /**
@@ -3453,8 +3453,8 @@ public final class KwdFile implements IKwdFile, IKwdMap {
         //     unsigned int size;
         //     union {
         //         struct {
-        //             uint16_t w08; <- width
-        //             uint16_t w0a; <- height
+        //             uint16_t w08; <- file path count
+        //             uint16_t w0a; <- creature entry count
         //         } level;
         //         unsigned int dw08; <- version?
         //     };
@@ -3466,6 +3466,7 @@ public final class KwdFile implements IKwdFile, IKwdMap {
         private long size;
         private int checkOne;
         private int itemCount;
+        private int creatureCount; // LEVEL only
         private int width;
         private int height;
         private int checkThree; // in level = 223

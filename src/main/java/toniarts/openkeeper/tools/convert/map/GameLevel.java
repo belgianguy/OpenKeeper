@@ -275,7 +275,7 @@ public final class GameLevel implements ISoundable, ITriggerable {
     protected String heroName;
     //
     protected List<FilePath> paths;
-    protected int unknown[];
+    private int[] creatureOnLevelEntries = new int[0];
 
     //
     protected final static String TEXT_DIR = "Interface/Texts/";
@@ -598,12 +598,33 @@ public final class GameLevel implements ISoundable, ITriggerable {
         this.paths = paths;
     }
 
-    public int[] getUnknown() {
-        return unknown;
+    /**
+     * Creature types listed by the level in file order. DK II calls this list
+     * CreatureOnLevel. It can include portal recruits and scripted hero parties
+     * as well as creatures placed on the map.
+     */
+    public List<Short> getCreatureIdsOnLevel() {
+        List<Short> ids = new ArrayList<>(creatureOnLevelEntries.length);
+        for (int entry : creatureOnLevelEntries) {
+            // DK II reads only the first byte of each little-endian word. Zero marks an empty slot.
+            short id = (short) (entry & 0xff);
+            if (id != 0) {
+                ids.add(id);
+            }
+        }
+        return ids;
     }
 
-    protected void setUnknown(int[] unknown) {
-        this.unknown = unknown;
+    /**
+     * @deprecated Returns the raw four-byte entries. Use {@link #getCreatureIdsOnLevel()} for creature IDs.
+     */
+    @Deprecated
+    public int[] getUnknown() {
+        return creatureOnLevelEntries;
+    }
+
+    protected void setCreatureOnLevelEntries(int[] entries) {
+        this.creatureOnLevelEntries = entries;
     }
 
     public FilePath getFilePath(MapDataTypeEnum type) {
